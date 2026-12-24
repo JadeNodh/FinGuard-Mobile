@@ -1,59 +1,65 @@
-import express from "express";
-import { pool } from "../db.js";
-import { requireAuth } from "../middleware/auth.js";
+import { Router } from 'express';
+import { body, query } from 'express-validator';
+import pool from '../db.js';
+import { amount, date, id, text, validate } from '../middleware/validate.js';
 
-const router = express.Router();
+const router = Router();
+const COLUMNS = 'id, type, category, amount, date, description';
 
-/* Run once in DB:
-create table if not exists categories(
-  id serial primary key,
-  name text not null
-);
-
-create table if not exists transactions(
-  id serial primary key,
-  user_id int not null references users(id) on delete cascade,
-  category_id int references categories(id),
-  amount_lkr numeric(14,2) not null,
-  description text,
-  occurred_at date not null default current_date,
-  created_at timestamptz default now()
-);
-*/
-
-router.get("/", requireAuth, async (req, res) => {
-  const { rows } = await pool.query(
-    `select t.id, t.amount_lkr, t.description, t.occurred_at, c.name as category
-     from transactions t
-     left join categories c on c.id = t.category_id
-     where t.user_id=$1
-     order by occurred_at desc, id desc
-     limit 200`,
-    [req.user.id]
-  );
-  res.json(rows);
-});
-
-router.post("/", requireAuth, async (req, res) => {
-  try {
-    const { amount_lkr, description, occurred_at, category_id } = req.body;
-    if (!amount_lkr) return res.status(400).json({ error: "amount_lkr required" });
-
+// GET /api/transactions?type=expense&limit=50
+router.get(
+  '/',
+  validate(
+    query('type').optional().isIn(['income', 'expense']).withMessage('Type must be income or expense'),
+    query('limit').default(50).isInt({ min: 1, max: 200 }).withMessage('Limit must be from 1 to 200').toInt()
+  ),
+  async (req, res) => {
+    // Express 5 does not let validators change req.query, so read the values again
     const { rows } = await pool.query(
-      `insert into transactions(user_id, amount_lkr, description, occurred_at, category_id)
-       values ($1,$2,$3,$4,$5)
-       returning id, amount_lkr, description, occurred_at, category_id`,
-      [req.user.id, amount_lkr, description ?? null, occurred_at ?? new Date(), category_id ?? null]
+      `SELECT ${COLUMNS} FROM transactions
+       WHERE user_id = $1 AND ($2::text IS NULL OR type = $2)
+       ORDER BY date DESC, id DESC
+       LIMIT $3`,
+      [req.user.id, req.query.type ?? null, Number(req.query.limit ?? 50)]
+    );
+    res.json(rows);
+  }
+);
+
+// POST /api/transactions
+router.post(
+  '/',
+  validate(
+    body('type').isIn(['income', 'expense']).withMessage('Type must be income or expense'),
+    text('category', 'Category', 50),
+    amount('amount', 'Amount'),
+    date('date', 'Date'),
+    body('description')
+      .optional({ values: 'falsy' })
+      .isString()
+      .trim()
+      .isLength({ max: 500 })
+      .withMessage('Description can be up to 500 characters')
+  ),
+  async (req, res) => {
+    const t = req.body;
+    const { rows } = await pool.query(
+      `INSERT INTO transactions (user_id, type, category, amount, date, description)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       RETURNING ${COLUMNS}`,
+      [req.user.id, t.type, t.category, t.amount, t.date, t.description || null]
     );
     res.status(201).json(rows[0]);
-  } catch (e) {
-    res.status(500).json({ error: "Create failed" });
   }
-});
+);
 
-router.delete("/:id", requireAuth, async (req, res) => {
-  const id = Number(req.params.id);
-  await pool.query("delete from transactions where id=$1 and user_id=$2", [id, req.user.id]);
+// DELETE /api/transactions/:id
+router.delete('/:id', validate(id), async (req, res) => {
+  const { rowCount } = await pool.query('DELETE FROM transactions WHERE id = $1 AND user_id = $2', [
+    req.params.id,
+    req.user.id,
+  ]);
+  if (rowCount === 0) return res.status(404).json({ error: 'Transaction not found' });
   res.json({ ok: true });
 });
 

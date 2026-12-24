@@ -16,6 +16,7 @@ const MUTED = "#C9CFD6";
 const BORDER = "#2a2a3e";
 
 const FEATURES = [
+  { title: "AI plan", text: "Forecasts your month from your past spending and suggests a budget.", iconSet: MaterialCommunityIcons, icon: "chart-timeline-variant" },
   { title: "Tips that fit you", text: "Simple advice based on what you spend.", iconSet: MaterialCommunityIcons, icon: "lightbulb-on-outline" },
   { title: "Budgets", text: "Set a limit for each category and see when you are close.", iconSet: Feather, icon: "target" },
   { title: "Made for Sri Lanka", text: "Every amount is in rupees.", iconSet: Feather, icon: "map-pin" },

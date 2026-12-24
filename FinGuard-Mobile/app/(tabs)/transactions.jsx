@@ -9,10 +9,14 @@ import { deleteTransaction, getTransactions } from "@/lib/api";
 import { confirm } from "@/lib/confirm";
 import { money, showDate } from "@/lib/format";
 
+const PAGE = 100;
+
 export default function Transactions() {
   const router = useRouter();
   const { token } = useAuth();
-  const { data, error, loading, reload } = useLoad(useCallback(() => getTransactions(token), [token]));
+  const [limit, setLimit] = useState(PAGE);
+  const { data, error, loading, reload } = useLoad(useCallback(() => getTransactions(token, limit), [token, limit]));
+  const mayHaveMore = data?.length === limit;
   const [deleteError, setDeleteError] = useState("");
 
   const askToDelete = (t) =>
@@ -41,7 +45,14 @@ export default function Transactions() {
       <FlatList
         data={data ?? []}
         keyExtractor={(t) => String(t.id)}
-        renderItem={({ item }) => <TransactionRow item={item} onDelete={() => askToDelete(item)} />}
+        renderItem={({ item }) => (
+          <TransactionRow
+            item={item}
+            onPress={() => router.push({ pathname: "/(app)/edit-transaction", params: { id: item.id } })}
+            onDelete={() => askToDelete(item)}
+          />
+        )}
+        onEndReached={() => mayHaveMore && setLimit(limit + PAGE)}
         refreshControl={<RefreshControl refreshing={loading && !!data} onRefresh={reload} tintColor="#4ade80" />}
         contentContainerStyle={{ paddingBottom: 24 }}
         ListEmptyComponent={

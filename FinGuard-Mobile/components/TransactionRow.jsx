@@ -4,10 +4,16 @@ import { Feather } from "@expo/vector-icons";
 import { categoryIcon } from "@/constants/Categories";
 import { money, showDate } from "@/lib/format";
 
-export default function TransactionRow({ item, onDelete }) {
+export default function TransactionRow({ item, onPress, onDelete }) {
   const income = item.type === "income";
   return (
-    <View style={styles.card}>
+    <Pressable
+      style={styles.card}
+      onPress={onPress}
+      disabled={!onPress}
+      accessibilityRole={onPress ? "button" : undefined}
+      accessibilityHint={onPress ? "Opens this transaction for editing" : undefined}
+    >
       <View style={styles.icon}>
         <Text style={{ fontSize: 20 }}>{categoryIcon(item.category, item.type)}</Text>
       </View>
@@ -26,7 +32,7 @@ export default function TransactionRow({ item, onDelete }) {
           <Feather name="trash-2" size={18} color="#a0a0b0" />
         </Pressable>
       )}
-    </View>
+    </Pressable>
   );
 }
 

@@ -23,6 +23,8 @@ export default function AppLayout() {
             title: "Income",
           }}
         />
+        <Stack.Screen name="edit-transaction" options={{ title: "Edit" }} />
+        <Stack.Screen name="plan" options={{ title: "AI Plan" }} />
       </Stack>
   );
 }

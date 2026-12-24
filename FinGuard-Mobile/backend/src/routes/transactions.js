@@ -11,7 +11,7 @@ router.get(
   '/',
   validate(
     query('type').optional().isIn(['income', 'expense']).withMessage('Type must be income or expense'),
-    query('limit').default(50).isInt({ min: 1, max: 200 }).withMessage('Limit must be from 1 to 200').toInt()
+    query('limit').default(50).isInt({ min: 1, max: 10000 }).withMessage('Limit must be from 1 to 10000').toInt()
   ),
   async (req, res) => {
     // Express 5 does not let validators change req.query, so read the values again
@@ -26,32 +26,52 @@ router.get(
   }
 );
 
+// GET /api/transactions/:id
+router.get('/:id', validate(id), async (req, res) => {
+  const { rows } = await pool.query(`SELECT ${COLUMNS} FROM transactions WHERE id = $1 AND user_id = $2`, [
+    req.params.id,
+    req.user.id,
+  ]);
+  if (rows.length === 0) return res.status(404).json({ error: 'Transaction not found' });
+  res.json(rows[0]);
+});
+
+const transactionRules = [
+  body('type').isIn(['income', 'expense']).withMessage('Type must be income or expense'),
+  text('category', 'Category', 50),
+  amount('amount', 'Amount'),
+  date('date', 'Date'),
+  body('description')
+    .optional({ values: 'falsy' })
+    .isString()
+    .trim()
+    .isLength({ max: 500 })
+    .withMessage('Description can be up to 500 characters'),
+];
+const valuesOf = (t) => [t.type, t.category, t.amount, t.date, t.description || null];
+
 // POST /api/transactions
-router.post(
-  '/',
-  validate(
-    body('type').isIn(['income', 'expense']).withMessage('Type must be income or expense'),
-    text('category', 'Category', 50),
-    amount('amount', 'Amount'),
-    date('date', 'Date'),
-    body('description')
-      .optional({ values: 'falsy' })
-      .isString()
-      .trim()
-      .isLength({ max: 500 })
-      .withMessage('Description can be up to 500 characters')
-  ),
-  async (req, res) => {
-    const t = req.body;
-    const { rows } = await pool.query(
-      `INSERT INTO transactions (user_id, type, category, amount, date, description)
-       VALUES ($1, $2, $3, $4, $5, $6)
-       RETURNING ${COLUMNS}`,
-      [req.user.id, t.type, t.category, t.amount, t.date, t.description || null]
-    );
-    res.status(201).json(rows[0]);
-  }
-);
+router.post('/', validate(...transactionRules), async (req, res) => {
+  const { rows } = await pool.query(
+    `INSERT INTO transactions (user_id, type, category, amount, date, description)
+     VALUES ($1, $2, $3, $4, $5, $6)
+     RETURNING ${COLUMNS}`,
+    [req.user.id, ...valuesOf(req.body)]
+  );
+  res.status(201).json(rows[0]);
+});
+
+// PUT /api/transactions/:id
+router.put('/:id', validate(id, ...transactionRules), async (req, res) => {
+  const { rows } = await pool.query(
+    `UPDATE transactions SET type = $3, category = $4, amount = $5, date = $6, description = $7
+     WHERE id = $1 AND user_id = $2
+     RETURNING ${COLUMNS}`,
+    [req.params.id, req.user.id, ...valuesOf(req.body)]
+  );
+  if (rows.length === 0) return res.status(404).json({ error: 'Transaction not found' });
+  res.json(rows[0]);
+});
 
 // DELETE /api/transactions/:id
 router.delete('/:id', validate(id), async (req, res) => {

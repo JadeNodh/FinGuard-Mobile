@@ -21,9 +21,9 @@ export const setSessionEndedHandler = (handler) => {
   onSessionEnded = handler;
 };
 
-async function request(path, { method = "GET", body, token } = {}) {
+async function request(path, { method = "GET", body, token, timeout = TIMEOUT_MS } = {}) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeout);
   let res, data;
   try {
     res = await fetch(`${API_BASE}${path}`, {
@@ -56,13 +56,23 @@ export const login = (details) => request("/auth/login", { method: "POST", body:
 export const getSummary = (token, month, year) =>
   request(`/summary?month=${month}&year=${year}`, { token });
 
-export const getTransactions = (token, limit = 200) => request(`/transactions?limit=${limit}`, { token });
+export const getTransactions = (token, limit) => request(`/transactions?limit=${limit}`, { token });
 export const addTransaction = (token, transaction) =>
   request("/transactions", { method: "POST", body: transaction, token });
+export const getTransaction = (token, id) => request(`/transactions/${id}`, { token });
+export const updateTransaction = (token, id, transaction) =>
+  request(`/transactions/${id}`, { method: "PUT", body: transaction, token });
 export const deleteTransaction = (token, id) => request(`/transactions/${id}`, { method: "DELETE", token });
 
 export const saveBudget = (token, budget) => request("/budgets", { method: "POST", body: budget, token });
+export const saveBudgets = (token, budgets, month, year) =>
+  request("/budgets", { method: "PUT", body: { budgets, month, year }, token });
 export const deleteBudget = (token, id) => request(`/budgets/${id}`, { method: "DELETE", token });
 
 export const getGoal = (token) => request("/goal", { token });
 export const saveGoal = (token, goal) => request("/goal", { method: "PUT", body: goal, token });
+
+export const getPlan = (token, month, year) => request(`/plan?month=${month}&year=${year}`, { token });
+// A language model writes this one, which can take a while
+export const getPlanSummary = (token, month, year) =>
+  request(`/plan/summary?month=${month}&year=${year}`, { token, timeout: 80000 });

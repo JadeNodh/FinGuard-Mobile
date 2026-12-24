@@ -1,12 +1,15 @@
 import React, { useState } from "react";
 import {
   View, Text, TextInput, Pressable, StyleSheet,
-  KeyboardAvoidingView, Platform, ActivityIndicator, SafeAreaView,
+  KeyboardAvoidingView, Platform, ActivityIndicator,
   ScrollView,
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
-import { register as apiRegister } from "@/lib/authApi";
-import { Link, useRouter } from "expo-router";
+import { register as apiRegister } from "@/lib/api";
+import { Link } from "expo-router";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { useAuth } from "@/contexts/AuthContext";
+import { isRealDate } from "@/lib/format";
 
 const GREEN = "#4ADE80";
 const BG = "#0f0f23";
@@ -76,7 +79,7 @@ const styles = StyleSheet.create({
 });
 
 export default function RegisterScreen() {
-  const router = useRouter();
+  const { signIn } = useAuth();
   const [step, setStep] = useState(1);
 
   const [email, setEmail] = useState("");
@@ -94,25 +97,27 @@ export default function RegisterScreen() {
   const next = () => {
     setErr("");
     if (!email.includes("@")) return setErr("Valid email is required");
-    if (!username || username.length < 3) return setErr("Username must be at least 3 chars");
-    if (!password || password.length < 6) return setErr("Password min 6 chars");
+    if (!/^[A-Za-z0-9_]{3,20}$/.test(username.trim()))
+      return setErr("Username must be 3 to 20 letters, numbers or underscores");
+    if (password.length < 8) return setErr("Password must be at least 8 characters");
     if (password !== confirm) return setErr("Passwords do not match");
     setStep(2);
   };
 
   const submit = async () => {
     setErr("");
-    if (!fullName) return setErr("Full name is required");
+    if (fullName.trim().length < 2) return setErr("Full name is required");
+    if (dob && !isRealDate(dob)) return setErr("Enter a real date of birth, such as 2001-12-31");
     setLoading(true);
     try {
-      await apiRegister({
+      const session = await apiRegister({
         email: email.trim(),
         username: username.trim(),
         password,
         full_name: fullName,
         dob: dob || null,
       });
-      router.replace("/(auth)/login");
+      await signIn(session);
     } catch (e) {
       setErr(e?.message || "Something went wrong");
     } finally {
@@ -224,7 +229,7 @@ export default function RegisterScreen() {
 
                 <Field icon="calendar">
                   <TextInput
-                    placeholder="Date of birth (YYYY-MM-DD)"
+                    placeholder="Date of birth, optional (YYYY-MM-DD)"
                     placeholderTextColor={MUTED}
                     style={styles.input}
                     value={dob}

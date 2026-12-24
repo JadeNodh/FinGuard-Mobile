@@ -5,37 +5,17 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  SafeAreaView,
   StyleSheet,
   Text,
   TextInput,
   TouchableWithoutFeedback,
   View,
 } from "react-native";
-// Note: Dependencies like @expo/vector-icons, expo-router, and custom contexts 
-// are typically part of a full Expo/React Native environment.
-// For display/preview purposes, we assume these are conceptually available:
 import { useAuth } from "@/contexts/AuthContext";
 import { Feather } from "@expo/vector-icons";
-import { Link, useRouter } from "expo-router";
-// FIX: Import the 'login' function from authApi and rename it using an alias 'as apiLogin'
-import { login as apiLogin } from "@/lib/authApi";
-
-// Mocked implementations for Preview/Display purposes
-// const Feather = { name: (n) => <Text style={{ color: MUTED }}>[{n} icon]</Text> };
-// const Link = ({ children, href }) => <View>{children}</View>;
-// const useRouter = () => ({ replace: (path) => console.log(`Navigating to ${path}`) });
-// const useAuth = () => ({ signIn: async (data) => console.log("Signing in", data) });
-// const apiLogin = async ({ email, password }) => {
-//   console.log(`Attempting login for: ${email}`);
-//   // Mock API call response for success
-//   if (email === "test@example.com" && password === "password") {
-//     return { token: "mock-token-123", user: { id: 1, email } };
-//   }
-//   // Mock API call response for failure
-//   throw new Error("Invalid email or password provided.");
-// };
-
+import { Link } from "expo-router";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { login as apiLogin } from "@/lib/api";
 
 const GREEN = "#4ADE80";
 const BG = "#0f0f23";
@@ -119,7 +99,6 @@ const s = StyleSheet.create({
 });
 
 export default function LoginScreen() {
-  const router = useRouter();
   const { signIn } = useAuth();
 
   const [email, setEmail] = useState("");
@@ -138,10 +117,8 @@ export default function LoginScreen() {
 
     try {
       setLoading(true);
-      // apiLogin is now defined because it's imported as an alias for the 'login' function
       const data = await apiLogin({ email: email.trim(), password });
       await signIn({ token: data.token, user: data.user });
-      router.replace("/(tabs)/dashboard");
     } catch (e) {
       setErr(e?.message || "Login failed");
     } finally {
@@ -184,10 +161,6 @@ export default function LoginScreen() {
                   autoCorrect={false}
                   autoComplete="email"
                   enterKeyHint="next"
-                  // Web: let the input keep focus
-                  onSubmitEditing={() => {
-                    // move focus to password on mobile; on web user can tab naturally
-                  }}
                 />
               </View>
 
@@ -205,7 +178,7 @@ export default function LoginScreen() {
                   enterKeyHint="done"
                   onSubmitEditing={onSubmit}
                 />
-                <Pressable onPress={() => setShow((v) => !v)}>
+                <Pressable accessibilityLabel={show ? "Hide password" : "Show password"} onPress={() => setShow((v) => !v)}>
                   <Feather name={show ? "eye-off" : "eye"} size={18} color={MUTED} />
                 </Pressable>
               </View>

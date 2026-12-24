@@ -1,53 +1,42 @@
 import React from "react";
-import { Stack, useRouter, useSegments } from "expo-router";
-import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { ActivityIndicator, View } from "react-native";
+import { Stack } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 
-function AuthGate({ children }) {
-  const { bootstrapped, token } = useAuth();
-  const segments = useSegments();
-  const router = useRouter();
+const BG = "#0f0f23";
 
-  React.useEffect(() => {
-    if (!bootstrapped) return;
+function Screens() {
+  const { ready, token } = useAuth();
 
-    const inTabs = segments[0] === "(tabs)";
-    const inPublic = segments[0] === "(public)";
-    const inAuth = segments[0] === "(auth)";
-
-    if (!token) {
-      if (inTabs) {
-        router.replace("/(auth)/login");
-      }
-    } else {
-      if (inPublic || inAuth) {
-        router.replace("/(tabs)/dashboard");
-      }
-    }
-  }, [bootstrapped, token, segments]);
-
-  if (!bootstrapped) {
+  if (!ready) {
     return (
-      <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-        <ActivityIndicator size="large" />
+      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: BG }}>
+        <ActivityIndicator size="large" color="#4ade80" />
       </View>
     );
   }
 
-  return children;
+  // Opening a screen whose guard is off goes to index, which sends people on
+  return (
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: BG } }}>
+      <Stack.Screen name="index" />
+      <Stack.Protected guard={!token}>
+        <Stack.Screen name="(auth)" />
+      </Stack.Protected>
+      <Stack.Protected guard={!!token}>
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="(app)" />
+      </Stack.Protected>
+    </Stack>
+  );
 }
 
 export default function RootLayout() {
   return (
     <AuthProvider>
-      <AuthGate>
-        <Stack screenOptions={{ headerShown: false }}>
-          <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="(public)" />
-          <Stack.Screen name="(auth)" />
-          <Stack.Screen name="+not-found" />
-        </Stack>
-      </AuthGate>
+      <StatusBar style="light" />
+      <Screens />
     </AuthProvider>
   );
 }

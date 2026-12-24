@@ -14,7 +14,7 @@ limit for each category, save towards a goal, and see where the money goes.
 
 ## Run it
 
-You need Node.js 20 or newer, PostgreSQL, and Python 3.11 or newer for the AI plan.
+You need Node.js 22.13 or newer, PostgreSQL, and Python 3.11 or newer for the AI plan.
 
 1. Create an empty database called `finguard`.
 2. Start the server:

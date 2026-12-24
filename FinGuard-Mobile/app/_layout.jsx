@@ -17,14 +17,14 @@ function Screens() {
     );
   }
 
-  // Opening a screen whose guard is off goes to index, which sends people on
+  // Opening a screen whose guard is off goes to the one named in redirectTo
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: BG } }}>
-      <Stack.Screen name="index" />
-      <Stack.Protected guard={!token}>
+      <Stack.Protected guard={!token} redirectTo="(tabs)">
+        <Stack.Screen name="index" />
         <Stack.Screen name="(auth)" />
       </Stack.Protected>
-      <Stack.Protected guard={!!token}>
+      <Stack.Protected guard={!!token} redirectTo="index">
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="(app)" />
       </Stack.Protected>

@@ -1,9 +1,8 @@
 import React, { useMemo } from "react";
 import { Dimensions, FlatList, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { Redirect, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
-import { useAuth } from "@/contexts/AuthContext";
 
 const { width } = Dimensions.get("window");
 
@@ -24,12 +23,9 @@ const FEATURES = [
 
 const App = () => {
   const router = useRouter();
-  const { token } = useAuth();
   const styles = useMemo(() => createStyles(), []);
 
   const goRegister = () => router.push("/(auth)/register");
-
-  if (token) return <Redirect href="/(tabs)/dashboard" />;
 
   return (
     <SafeAreaView style={styles.safe}>

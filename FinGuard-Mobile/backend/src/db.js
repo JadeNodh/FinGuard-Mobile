@@ -1,39 +1,18 @@
 import 'dotenv/config';
-import pkg from 'pg';
-const { Pool } = pkg;
+import pg from 'pg';
 
-/**
- * Prefer discrete env vars. If DATABASE_URL is set, we’ll use it.
- * PGSSLMODE=require is common on hosted providers; we map that to { ssl: { rejectUnauthorized: false } }.
- */
-const useUrl = !!process.env.DATABASE_URL;
+// Give the app plain numbers and plain YYYY-MM-DD dates. By default pg returns
+// NUMERIC as text, and turns a DATE into a timestamp that can shift by a day.
+pg.types.setTypeParser(pg.types.builtins.NUMERIC, Number);
+pg.types.setTypeParser(pg.types.builtins.INT8, Number);
+pg.types.setTypeParser(pg.types.builtins.DATE, (value) => value);
 
-const sslNeeded =
-  process.env.PGSSLMODE === 'require' ||
-  process.env.NODE_ENV === 'production';
-
-const pool = useUrl
-  ? new Pool({
-      connectionString: process.env.DATABASE_URL,
-      ssl: sslNeeded ? { rejectUnauthorized: false } : false,
-    })
-  : new Pool({
-      host: process.env.PGHOST || 'localhost',
-      port: Number(process.env.PGPORT || 5432),
-      database: process.env.PGDATABASE || 'finguard',
-      user: process.env.PGUSER || 'postgres',
-      password: process.env.PGPASSWORD,
-      ssl: sslNeeded ? { rejectUnauthorized: false } : false,
-      max: 10,              // pool size
-      idleTimeoutMillis: 0, // no idle timeout surprises in dev
-    });
-
-pool.on('connect', () => {
-  console.log('🟢 Connected to PostgreSQL:', process.env.PGDATABASE || '(via DATABASE_URL)');
+// Without DATABASE_URL, pg reads PGHOST, PGUSER, PGPASSWORD and PGDATABASE itself.
+const pool = new pg.Pool({
+  connectionString: process.env.DATABASE_URL || undefined,
+  ssl: process.env.PGSSLMODE === 'require' ? { rejectUnauthorized: false } : undefined,
 });
 
-pool.on('error', (err) => {
-  console.error('🔴 Postgres pool error', err);
-});
+pool.on('error', (err) => console.error('Database connection error:', err.message));
 
 export default pool;

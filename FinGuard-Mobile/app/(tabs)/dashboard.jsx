@@ -1,165 +1,78 @@
-// app/(app)/dashboard.js
-import React, { useMemo, useRef, useState } from "react";
+import React, { useCallback, useState } from "react";
 import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  StatusBar,
-  TouchableOpacity,
-  Dimensions,
-  SafeAreaView,
-  Pressable,
+  ActivityIndicator,
   Modal,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+  useWindowDimensions,
 } from "react-native";
-import { useAuth } from "@/contexts/AuthContext";
 import { useRouter } from "expo-router";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { PieChart } from "react-native-chart-kit";
+import TransactionRow from "@/components/TransactionRow";
+import { useAuth } from "@/contexts/AuthContext";
+import { useLoad } from "@/hooks/useLoad";
+import { getGoal, getSummary, getTransactions } from "@/lib/api";
+import { money, monthName } from "@/lib/format";
 
-const { width } = Dimensions.get("window");
+const EXPENSE_COLORS = ["#ef4444", "#f97316", "#eab308", "#8b5cf6", "#3b82f6", "#94a3b8"];
+const INCOME_COLORS = ["#10b981", "#38bdf8", "#facc15", "#a78bfa", "#fb923c", "#94a3b8"];
 
 export default function Dashboard() {
   const router = useRouter();
-  const { user } = useAuth();
-
-  // ---- Demo numbers (wire these to your backend when ready) ----
-  const accountBalance = 15420.5;
-  const monthlyBudget = 25000;
-  const spent = 9579.5;
-  const savings = 5841.0;
-  const monthlyIncome = 45000;
-  const liabilitiesTotal = 12875.0;
-
-  const budgetPercentage = (spent / monthlyBudget) * 100;
-  const savingsPercentage = (savings / monthlyBudget) * 100;
-
-  // ---- Carousel data (UNCHANGED) ----
-  const cards = useMemo(
-    () => [
-      {
-        key: "balance",
-        title: "Current Balance",
-        value: `LKR ${accountBalance.toLocaleString("en-IN", {
-          minimumFractionDigits: 2,
-        })}`,
-        subtitle: "As of today",
-        accent: "#22c55e", // green
-      },
-      {
-        key: "liabilities",
-        title: "Liabilities",
-        value: `LKR ${liabilitiesTotal.toLocaleString("en-IN", {
-          minimumFractionDigits: 2,
-        })}`,
-        subtitle: "Outstanding total",
-        accent: "#ef4444", // red
-      },
-      {
-        key: "income",
-        title: "Month's Income",
-        value: `LKR ${monthlyIncome.toLocaleString("en-IN", {
-          minimumFractionDigits: 2,
-        })}`,
-        subtitle: new Date().toLocaleString("en-US", {
-          month: "long",
-          year: "numeric",
-        }),
-        accent: "#3b82f6", // blue
-      },
-      {
-        key: "expense",
-        title: "Month's Expense",
-        value: `LKR ${spent.toLocaleString("en-IN", {
-          minimumFractionDigits: 2,
-        })}`,
-        subtitle: new Date().toLocaleString("en-US", {
-          month: "long",
-          year: "numeric",
-        }),
-        accent: "#f59e0b", // amber
-      },
-    ],
-    [accountBalance, liabilitiesTotal, monthlyIncome, spent]
-  );
-
-  // ---- Layout & snapping (UNCHANGED) ----
-  const SPACING = 16;
-  const CARD_WIDTH = Math.round(width * 0.85);
-  const ITEM_SIZE = CARD_WIDTH + SPACING;
-  const SIDE_PAD = (width - CARD_WIDTH) / 2;
-
+  const { token, user } = useAuth();
+  const { width } = useWindowDimensions();
   const [active, setActive] = useState(0);
-  const scrollRef = useRef(null);
-  const onMomentumEnd = (e) => {
-    const idx = Math.round(e.nativeEvent.contentOffset.x / ITEM_SIZE);
-    setActive(idx);
-  };
-
-  // -------------------------
-  // NEW: Income & Expense Charts (mobile-friendly)
-  // -------------------------
-  const incomeGroups = [
-    { name: "Salary", amount: 38000, color: "#10b981" },
-    { name: "Freelance", amount: 5000, color: "#34d399" },
-    { name: "Investments", amount: 2000, color: "#6ee7b7" },
-  ];
-
-  const expenseGroups = [
-    { name: "Food", amount: 2800, color: "#ef4444" },
-    { name: "Transport", amount: 1450, color: "#f97316" },
-    { name: "Bills", amount: 3000, color: "#eab308" },
-    { name: "Shopping", amount: 2329.5, color: "#8b5cf6" },
-  ];
-
-  const chartWidth = Math.min(width - 40, 380);
-
-  // -------------------------
-  // NEW: Financial Health Score (simple mobile card)
-  // -------------------------
-  const financialHealthScore = getFinancialHealthScore({
-    income: monthlyIncome,
-    expenses: spent,
-    balance: accountBalance,
-    liabilities: liabilitiesTotal,
-  });
-  const healthColor = scoreToColor(financialHealthScore);
-
-  // -------------------------
-  // NEW: Mini Action Sheet state (fixes error)
-  // -------------------------
   const [sheetOpen, setSheetOpen] = useState(false);
 
-  // Open sheet from FAB
-  function onQuickAdd() {
-    setSheetOpen(true);
-  }
+  const { data, error, loading, reload } = useLoad(
+    useCallback(async () => {
+      const now = new Date();
+      const month = now.getMonth() + 1;
+      const year = now.getFullYear();
+      const [summary, goal, recent] = await Promise.all([
+        getSummary(token, month, year),
+        getGoal(token),
+        getTransactions(token, 5),
+      ]);
+      return { summary, goal, recent, monthTitle: monthName(month, year) };
+    }, [token])
+  );
 
-  return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#1a1a2e" />
+  const CARD_WIDTH = Math.min(Math.round(width * 0.85), 420);
+  const SPACING = 16;
+  const ITEM_SIZE = CARD_WIDTH + SPACING;
+  const SIDE_PAD = Math.min((width - CARD_WIDTH) / 2, 20);
 
-      {/* Header (UNCHANGED) */}
-      <View style={styles.header}>
-        <View style={styles.headerTop}>
-          <Text style={styles.phoneNumber}>
-            Welcome Back! {user?.username || user?.email || "User"}
-          </Text>
-          <TouchableOpacity style={styles.notificationButton}>
-            <Text style={styles.notificationIcon}>🔔</Text>
-          </TouchableOpacity>
-        </View>
-        <Text style={styles.greetingText}>FinGuard Dashboard</Text>
-      </View>
+  const onMomentumEnd = (e) => setActive(Math.round(e.nativeEvent.contentOffset.x / ITEM_SIZE));
 
-      <ScrollView
-        style={styles.scrollContainer}
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
-      >
-        {/* ====== Manual Carousel (UNCHANGED) ====== */}
+  const renderContent = () => {
+    const { summary, goal, recent, monthTitle } = data;
+    const { balance, income, expenses, budgets, incomeCategories, expenseCategories } = summary;
+    const budgetTotal = budgets.reduce((sum, b) => sum + b.limit_amount, 0);
+    const budgetSpent = budgets.reduce((sum, b) => sum + b.spent, 0);
+    const saved = income - expenses;
+
+    const cards = [
+      { key: "balance", title: "Current Balance", value: money(balance), subtitle: "All income minus all expenses", accent: "#22c55e" },
+      { key: "income", title: "Month's Income", value: money(income), subtitle: monthTitle, accent: "#3b82f6" },
+      { key: "expense", title: "Month's Expense", value: money(expenses), subtitle: monthTitle, accent: "#f59e0b" },
+    ];
+    const stats = [
+      { label: "Budget Used", ratio: budgetTotal > 0 ? budgetSpent / budgetTotal : null, color: "#ff4757" },
+      { label: "Income Kept", ratio: income > 0 ? saved / income : null, color: "#4ade80" },
+      { label: "Savings Goal", ratio: goal ? goal.saved / goal.target : null, color: "#3742fa" },
+    ];
+
+    return (
+      <>
         <View style={{ marginTop: 16 }}>
           <ScrollView
-            ref={scrollRef}
             horizontal
             showsHorizontalScrollIndicator={false}
             snapToInterval={ITEM_SIZE}
@@ -177,14 +90,6 @@ export default function Dashboard() {
                 <View style={[styles.cardAccent, { backgroundColor: item.accent }]} />
                 <View style={styles.cardHeader}>
                   <Text style={styles.cardLabel}>{item.title}</Text>
-                  <TouchableOpacity
-                    style={[styles.pillBtn, { backgroundColor: `${item.accent}22` }]}
-                    onPress={() => {}}
-                  >
-                    <Text style={[styles.pillText, { color: item.accent }]}>
-                      View Details
-                    </Text>
-                  </TouchableOpacity>
                 </View>
                 <Text style={styles.cardValue}>{item.value}</Text>
                 <Text style={styles.cardSub}>{item.subtitle}</Text>
@@ -209,171 +114,79 @@ export default function Dashboard() {
           </View>
         </View>
 
-        {/* Quick Stats (UNCHANGED) */}
         <View style={styles.statsContainer}>
-          <View style={styles.statCard}>
-            <View style={styles.statCircle}>
-              <Text style={styles.statNumber}>{Math.round(budgetPercentage)}%</Text>
+          {stats.map(({ label, ratio, color }) => (
+            <View key={label} style={styles.statCard}>
+              <View style={[styles.statCircle, { borderColor: color }]}>
+                <Text style={styles.statNumber}>{ratio === null ? "Not set" : `${Math.round(ratio * 100)}%`}</Text>
+              </View>
+              <Text style={styles.statLabel}>{label}</Text>
             </View>
-            <Text style={styles.statLabel}>Budget Used</Text>
-          </View>
-
-          <View style={styles.statCard}>
-            <View style={[styles.statCircle, styles.savingsCircle]}>
-              <Text style={styles.statNumber}>{Math.round(savingsPercentage)}%</Text>
-            </View>
-            <Text style={styles.statLabel}>Savings Goal</Text>
-          </View>
-
-          <View style={styles.statCard}>
-            <View style={[styles.statCircle, styles.investmentCircle]}>
-              <Text style={styles.statNumber}>12</Text>
-            </View>
-            <Text style={styles.statLabel}>Investments</Text>
-          </View>
+          ))}
         </View>
 
-        {/* Progress Sections (UNCHANGED) */}
         <View style={styles.progressContainer}>
           <View style={styles.progressSection}>
-            <Text style={styles.progressTitle}>Monthly Spending</Text>
-            <View style={styles.progressBar}>
-              <View style={[styles.progressFill, { width: `${budgetPercentage}%` }]} />
-            </View>
-            <Text style={styles.progressText}>
-              LKR {spent.toLocaleString("en-IN")} of LKR {monthlyBudget.toLocaleString("en-IN")}
-            </Text>
-          </View>
-
-          <View style={styles.progressSection}>
-            <Text style={styles.progressTitle}>Savings This Month</Text>
-            <View style={styles.progressBar}>
-              <View
-                style={[
-                  styles.progressFill,
-                  styles.savingsProgress,
-                  { width: `${savingsPercentage}%` },
-                ]}
-              />
-            </View>
-            <Text style={styles.progressText}>
-              LKR {savings.toLocaleString("en-IN")} saved
-            </Text>
+            <Text style={styles.progressTitle}>Budgeted Spending</Text>
+            {budgetTotal > 0 ? (
+              <>
+                <Progress ratio={budgetSpent / budgetTotal} color="#ff4757" />
+                <Text style={styles.progressText}>{money(budgetSpent)} of {money(budgetTotal)}</Text>
+              </>
+            ) : (
+              <Pressable accessibilityRole="button" onPress={() => router.push("/(tabs)/budget")}>
+                <Text style={styles.viewAllText}>Set your first budget</Text>
+              </Pressable>
+            )}
           </View>
         </View>
 
-        {/* Income & Expense Breakdown (Pie charts) */}
         <View style={{ paddingHorizontal: 20, marginBottom: 16 }}>
           <Text style={styles.sectionTitle}>Your Income & Expense Summary</Text>
-          <Text style={{ color: "#a0a0b0", marginBottom: 12 }}>
-            {new Date().toLocaleDateString("en-US", { month: "long", year: "numeric" })}
-          </Text>
-
-          {/* Expense Pie */}
-          <View style={styles.chartCard}>
-            <Text style={styles.chartTitle}>Expense Categories</Text>
-            <PieChart
-              data={expenseGroups.map((x) => ({
-                name: x.name,
-                population: x.amount,
-                color: x.color,
-                legendFontColor: "#C9C9C9",
-                legendFontSize: 12,
-              }))}
-              width={chartWidth}
-              height={210}
-              chartConfig={chartConfig}
-              accessor="population"
-              backgroundColor="transparent"
-              paddingLeft="0"
-              hasLegend
-              center={[0, 0]}
-              absolute
-            />
-          </View>
-
-          {/* Income Pie */}
-          <View style={styles.chartCard}>
-            <Text style={styles.chartTitle}>Income Sources</Text>
-            <PieChart
-              data={incomeGroups.map((x) => ({
-                name: x.name,
-                population: x.amount,
-                color: x.color,
-                legendFontColor: "#C9C9C9",
-                legendFontSize: 12,
-              }))}
-              width={chartWidth}
-              height={210}
-              chartConfig={chartConfig}
-              accessor="population"
-              backgroundColor="transparent"
-              paddingLeft="0"
-              hasLegend
-              center={[0, 0]}
-              absolute
-            />
-          </View>
+          <Text style={{ color: "#a0a0b0", marginBottom: 12 }}>{monthTitle}</Text>
+          <CategoryPie title="Expense Categories" categories={expenseCategories} colors={EXPENSE_COLORS} width={width} />
+          <CategoryPie title="Income Sources" categories={incomeCategories} colors={INCOME_COLORS} width={width} />
         </View>
 
-        {/* Financial Health Score */}
-        <View style={styles.healthCard}>
-          <Text style={styles.healthTitle}>Financial Health Score</Text>
-          <Text style={[styles.healthScore, { color: healthColor }]}>{financialHealthScore}</Text>
-          <Text style={styles.healthHint}>{healthMessage(financialHealthScore)}</Text>
-          <View style={styles.tipRow}>
-            <Bullet>Keep expenses under 50% of income</Bullet>
-            <Bullet>Automate monthly savings</Bullet>
-            <Bullet>Reduce high-interest liabilities</Bullet>
-          </View>
-        </View>
+        <HealthCard income={income} expenses={expenses} balance={balance} />
 
-        {/* Recent Transactions (demo) */}
         <View style={styles.transactionsContainer}>
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>Recent Transactions</Text>
-            <TouchableOpacity onPress={() => {}}>
+            <TouchableOpacity accessibilityRole="button" onPress={() => router.push("/(tabs)/transactions")}>
               <Text style={styles.viewAllText}>View All</Text>
             </TouchableOpacity>
           </View>
-
-          <View style={styles.transactionCard}>
-            <View style={styles.transactionIcon}>
-              <Text style={styles.transactionEmoji}>🍕</Text>
-            </View>
-            <View style={styles.transactionDetails}>
-              <Text style={styles.transactionTitle}>Food Delivery</Text>
-              <Text style={styles.transactionDate}>Today, 2:30 PM</Text>
-            </View>
-            <Text style={styles.transactionAmount}>-LKR 450</Text>
-          </View>
-
-          <View style={styles.transactionCard}>
-            <View style={styles.transactionIcon}>
-              <Text style={styles.transactionEmoji}>🚗</Text>
-            </View>
-            <View style={styles.transactionDetails}>
-              <Text style={styles.transactionTitle}>Uber Ride</Text>
-              <Text style={styles.transactionDate}>Yesterday, 6:15 PM</Text>
-            </View>
-            <Text style={styles.transactionAmount}>-LKR 280</Text>
-          </View>
-
-          <View style={[styles.transactionCard]}>
-            <View style={[styles.transactionIcon, styles.incomeIcon]}>
-              <Text style={styles.transactionEmoji}>💰</Text>
-            </View>
-            <View style={styles.transactionDetails}>
-              <Text style={styles.transactionTitle}>Salary Credit</Text>
-              <Text style={styles.transactionDate}>Dec 1, 2024</Text>
-            </View>
-            <Text style={[styles.transactionAmount, styles.incomeAmount]}>+LKR 45,000</Text>
-          </View>
+          {recent.length === 0 && <Text style={styles.progressText}>Tap + to add your first income or expense.</Text>}
+          {recent.map((t) => <TransactionRow key={t.id} item={t} />)}
         </View>
+      </>
+    );
+  };
+
+  return (
+    <SafeAreaView style={styles.container} edges={["top"]}>
+      <View style={styles.header}>
+        <Text style={styles.phoneNumber}>Welcome back, {user?.full_name || user?.username}</Text>
+        <Text style={styles.greetingText}>FinGuard Dashboard</Text>
+      </View>
+
+      <ScrollView
+        style={styles.scrollContainer}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={loading && !!data} onRefresh={reload} tintColor="#4ade80" />}
+      >
+        {!!error && (
+          <Pressable accessibilityRole="button" onPress={reload}>
+            <Text style={styles.error}>{error} Tap to try again.</Text>
+          </Pressable>
+        )}
+        {data ? renderContent() : !error && <ActivityIndicator color="#4ade80" size="large" style={{ marginTop: 60 }} />}
       </ScrollView>
 
       {/* Floating Action Button */}
-      <TouchableOpacity style={styles.fab} activeOpacity={0.9} onPress={onQuickAdd}>
+      <TouchableOpacity style={styles.fab} activeOpacity={0.9} accessibilityRole="button" accessibilityLabel="Add income or expense" onPress={() => setSheetOpen(true)}>
         <Text style={{ color: "#0f0f23", fontSize: 24, fontWeight: "900" }}>＋</Text>
       </TouchableOpacity>
 
@@ -390,6 +203,7 @@ export default function Dashboard() {
         <View style={styles.sheetCard}>
           <Text style={styles.sheetTitle}>Quick Add</Text>
           <Pressable
+            accessibilityRole="button"
             style={({ pressed }) => [styles.sheetBtn, pressed && { opacity: 0.9 }]}
             onPress={() => {
               setSheetOpen(false);
@@ -399,6 +213,7 @@ export default function Dashboard() {
             <Text style={styles.sheetBtnText}>Add Income</Text>
           </Pressable>
           <Pressable
+            accessibilityRole="button"
             style={({ pressed }) => [styles.sheetBtn, pressed && { opacity: 0.9 }]}
             onPress={() => {
               setSheetOpen(false);
@@ -416,38 +231,101 @@ export default function Dashboard() {
   );
 }
 
-/* --------- Helpers for Financial Health --------- */
-function getFinancialHealthScore({ income, expenses, balance, liabilities }) {
-  const savingsBufferMonths = balance / Math.max(1, expenses);
+const Progress = ({ ratio, color }) => (
+  <View style={styles.progressBar}>
+    <View style={[styles.progressFill, { width: `${Math.min(Math.max(ratio, 0), 1) * 100}%`, backgroundColor: color }]} />
+  </View>
+);
+
+// Shows the five largest categories and adds the rest together
+function CategoryPie({ title, categories, colors, width }) {
+  const slices = categories.slice(0, 5);
+  const rest = categories.slice(5).reduce((sum, c) => sum + c.total, 0);
+  if (rest > 0) slices.push({ category: "Everything else", total: rest });
+
+  return (
+    <View style={styles.chartCard}>
+      <Text style={styles.chartTitle}>{title}</Text>
+      {slices.length === 0 ? (
+        <Text style={styles.progressText}>Nothing recorded this month.</Text>
+      ) : (
+        <>
+          <PieChart
+            data={slices.map((c, i) => ({ name: c.category, population: c.total, color: colors[i] }))}
+            width={Math.min(width - 68, 380)}
+            height={180}
+            chartConfig={chartConfig}
+            accessor="population"
+            backgroundColor="transparent"
+            paddingLeft={String(Math.min(width - 68, 380) / 4)}
+            hasLegend={false}
+          />
+          {slices.map((c, i) => (
+            <View key={c.category} style={styles.legendRow}>
+              <View style={[styles.legendDot, { backgroundColor: colors[i] }]} />
+              <Text style={styles.legendName} numberOfLines={1}>{c.category}</Text>
+              <Text style={styles.legendValue}>{money(c.total)}</Text>
+            </View>
+          ))}
+        </>
+      )}
+    </View>
+  );
+}
+
+function HealthCard({ income, expenses, balance }) {
+  if (income === 0 || expenses === 0) {
+    return (
+      <View style={styles.healthCard}>
+        <Text style={styles.healthTitle}>Financial Health Score</Text>
+        <Text style={styles.healthHint}>Add this month’s income and expenses to see your score.</Text>
+      </View>
+    );
+  }
+  const score = getFinancialHealthScore({ income, expenses, balance });
+  return (
+    <View style={styles.healthCard}>
+      <Text style={styles.healthTitle}>Financial Health Score</Text>
+      <Text style={[styles.healthScore, { color: scoreToColor(score) }]}>{score}</Text>
+      <Text style={styles.healthHint}>{healthMessage(score)}</Text>
+      <View style={styles.tipRow}>
+        <Bullet>Keep expenses under 50% of income</Bullet>
+        <Bullet>Build a balance that covers six months</Bullet>
+      </View>
+    </View>
+  );
+}
+
+// 50 points to start, up to 25 for spending little of your income, and up to
+// 25 for a balance that would cover months of spending
+function getFinancialHealthScore({ income, expenses, balance }) {
+  const spendRatio = expenses / income;
+  const monthsCovered = balance / expenses;
   let score = 50;
 
-  if (income > 0) {
-    const spendRatio = expenses / income;
-    if (spendRatio <= 0.5) score += 25;
-    else if (spendRatio <= 0.7) score += 15;
-    else if (spendRatio <= 0.9) score += 5;
-  }
+  if (spendRatio <= 0.5) score += 25;
+  else if (spendRatio <= 0.7) score += 15;
+  else if (spendRatio <= 0.9) score += 5;
+  else if (spendRatio > 1) score -= 25;
 
-  if (savingsBufferMonths >= 6) score += 20;
-  else if (savingsBufferMonths >= 3) score += 10;
-  else if (savingsBufferMonths >= 1) score += 5;
+  if (monthsCovered >= 6) score += 25;
+  else if (monthsCovered >= 3) score += 15;
+  else if (monthsCovered >= 1) score += 5;
+  else if (monthsCovered < 0) score -= 25;
 
-  if (liabilities > income * 6) score -= 15;
-  else if (liabilities > income * 3) score -= 8;
-
-  return Math.max(0, Math.min(100, Math.round(score)));
+  return score;
 }
 
 function scoreToColor(score) {
-  if (score >= 75) return "#10b981"; // green
-  if (score >= 50) return "#eab308"; // amber
-  return "#ef4444"; // red
+  if (score >= 75) return "#10b981";
+  if (score >= 50) return "#eab308";
+  return "#ef4444";
 }
 
 function healthMessage(score) {
-  if (score >= 75) return "Great shape — keep growing your cushion!";
-  if (score >= 50) return "Stable — trim expenses and boost savings.";
-  return "Tight — focus on lowering debt & spending.";
+  if (score >= 75) return "Great shape. Keep growing your cushion.";
+  if (score >= 50) return "Stable. Trim expenses and boost savings.";
+  return "Tight. Focus on lowering your spending.";
 }
 
 const Bullet = ({ children }) => (
@@ -480,20 +358,7 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: 20,
     borderBottomRightRadius: 20,
   },
-  headerTop: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 8,
-  },
   phoneNumber: { color: "#a0a0b0", fontSize: 16, fontWeight: "500" },
-  notificationButton: {
-    backgroundColor: "rgba(74, 222, 128, 0.1)",
-    borderRadius: 20,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-  },
-  notificationIcon: { fontSize: 16 },
   greetingText: { color: "#4ade80", fontSize: 24, fontWeight: "bold" },
 
   scrollContainer: { flex: 1 },
@@ -518,8 +383,6 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   cardLabel: { color: "#666", fontSize: 16, fontWeight: "600" },
-  pillBtn: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999 },
-  pillText: { fontSize: 12, fontWeight: "700" },
   cardValue: { color: "#000", fontSize: 30, fontWeight: "900", marginBottom: 4 },
   cardSub: { color: "#888", fontSize: 13, fontWeight: "500" },
 
@@ -548,12 +411,9 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     borderWidth: 4,
-    borderColor: "#ff4757",
     marginBottom: 8,
   },
-  savingsCircle: { borderColor: "#4ade80" },
-  investmentCircle: { borderColor: "#3742fa" },
-  statNumber: { fontSize: 18, fontWeight: "bold", color: "#000" },
+  statNumber: { fontSize: 14, textAlign: "center", fontWeight: "bold", color: "#000" },
   statLabel: { color: "#ffffff", fontSize: 12, textAlign: "center" },
 
   progressContainer: { marginHorizontal: 20, marginBottom: 20 },
@@ -571,8 +431,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     marginBottom: 8,
   },
-  progressFill: { height: "100%", backgroundColor: "#ff4757", borderRadius: 4 },
-  savingsProgress: { backgroundColor: "#4ade80" },
+  progressFill: { height: "100%", borderRadius: 4 },
   progressText: { color: "#a0a0b0", fontSize: 14 },
 
   chartCard: {
@@ -585,6 +444,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   chartTitle: { color: "#FFFFFF", fontSize: 16, fontWeight: "700", alignSelf: "flex-start", marginBottom: 6 },
+
+  legendRow: { flexDirection: "row", alignItems: "center", alignSelf: "stretch", gap: 10, paddingVertical: 5 },
+  legendDot: { width: 10, height: 10, borderRadius: 5 },
+  legendName: { color: "#C9C9C9", flex: 1 },
+  legendValue: { color: "#fff", fontWeight: "600" },
+  error: { color: "#FCA5A5", margin: 20 },
 
   healthCard: {
     backgroundColor: "#1a1a2e",
@@ -610,30 +475,6 @@ const styles = StyleSheet.create({
   },
   sectionTitle: { color: "#ffffff", fontSize: 20, fontWeight: "bold" },
   viewAllText: { color: "#4ade80", fontSize: 14, fontWeight: "600" },
-  transactionCard: {
-    backgroundColor: "#1a1a2e",
-    flexDirection: "row",
-    alignItems: "center",
-    padding: 16,
-    borderRadius: 12,
-    marginBottom: 12,
-  },
-  transactionIcon: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    backgroundColor: "#ff4757",
-    justifyContent: "center",
-    alignItems: "center",
-    marginRight: 16,
-  },
-  incomeIcon: { backgroundColor: "#4ade80" },
-  transactionEmoji: { fontSize: 20 },
-  transactionDetails: { flex: 1 },
-  transactionTitle: { color: "#ffffff", fontSize: 16, fontWeight: "600", marginBottom: 4 },
-  transactionDate: { color: "#a0a0b0", fontSize: 14 },
-  transactionAmount: { color: "#ff4757", fontSize: 16, fontWeight: "bold" },
-  incomeAmount: { color: "#4ade80" },
 
   fab: {
     position: "absolute",

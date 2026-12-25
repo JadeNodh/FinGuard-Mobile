@@ -18,7 +18,7 @@ const MAX_AMOUNT = 999_999_999_999;
 export const amount = (field, label, min = 0.01) =>
   body(field)
     .isFloat({ min, max: MAX_AMOUNT })
-    .withMessage(`${label} must be a number of at least ${min}`)
+    .withMessage(`${label} must be a number from ${min} to ${MAX_AMOUNT.toLocaleString('en-US')}`)
     .toFloat();
 
 export const text = (field, label, max) =>

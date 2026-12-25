@@ -7,32 +7,34 @@ import { money, showDate } from "@/lib/format";
 export default function TransactionRow({ item, onPress, onDelete }) {
   const income = item.type === "income";
   return (
-    <Pressable
-      style={styles.card}
-      onPress={onPress}
-      disabled={!onPress}
-      accessibilityRole={onPress ? "button" : undefined}
-      accessibilityHint={onPress ? "Opens this transaction for editing" : undefined}
-    >
-      <View style={styles.icon}>
-        <Text style={{ fontSize: 20 }}>{categoryIcon(item.category, item.type)}</Text>
-      </View>
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={styles.title} numberOfLines={1}>{item.category}</Text>
-        <Text style={styles.sub} numberOfLines={1}>
-          {showDate(item.date)}
-          {item.description ? `, ${item.description}` : ""}
+    <View style={styles.card}>
+      <Pressable
+        style={styles.main}
+        onPress={onPress}
+        disabled={!onPress}
+        accessibilityRole={onPress ? "button" : undefined}
+        accessibilityHint={onPress ? "Opens this transaction for editing" : undefined}
+      >
+        <View style={styles.icon}>
+          <Text style={{ fontSize: 20 }}>{categoryIcon(item.category, item.type)}</Text>
+        </View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={styles.title} numberOfLines={1}>{item.category}</Text>
+          <Text style={styles.sub} numberOfLines={1}>
+            {showDate(item.date)}
+            {item.description ? `, ${item.description}` : ""}
+          </Text>
+        </View>
+        <Text style={[styles.amount, income && { color: "#4ade80" }]}>
+          {income ? "+" : "-"}{money(item.amount)}
         </Text>
-      </View>
-      <Text style={[styles.amount, income && { color: "#4ade80" }]}>
-        {income ? "+" : "-"}{money(item.amount)}
-      </Text>
+      </Pressable>
       {onDelete && (
         <Pressable accessibilityRole="button" accessibilityLabel={`Delete ${item.category}`} onPress={onDelete} hitSlop={12}>
           <Feather name="trash-2" size={18} color="#a0a0b0" />
         </Pressable>
       )}
-    </Pressable>
+    </View>
   );
 }
 
@@ -46,6 +48,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     marginBottom: 10,
   },
+  main: { flex: 1, flexDirection: "row", alignItems: "center", gap: 12 },
   icon: {
     width: 44,
     height: 44,

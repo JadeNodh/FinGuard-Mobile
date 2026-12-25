@@ -1,5 +1,5 @@
-import { useCallback, useRef, useState } from "react";
-import { useFocusEffect } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useIsFocused } from "expo-router";
 
 // Loads data each time the screen is opened, so it is fresh after a change
 // on another screen. `load` must be stable: wrap it in useCallback.
@@ -23,14 +23,16 @@ export function useLoad(load) {
     if (id === latest.current) setLoading(false);
   }, [load]);
 
-  useFocusEffect(
-    useCallback(() => {
-      reload();
-      return () => {
-        latest.current++;
-      };
-    }, [reload])
-  );
+  // Not useFocusEffect: it waits for a "focus" event, which the dashboard misses
+  // when it opens straight after logging in, and then it would never load.
+  const focused = useIsFocused();
+  useEffect(() => {
+    if (!focused) return;
+    reload();
+    return () => {
+      latest.current++;
+    };
+  }, [focused, reload]);
 
   return { data, error, loading, reload };
 }

@@ -7,6 +7,7 @@ import { requireAuth } from './middleware/auth.js';
 import authRouter from './routes/auth.js';
 import budgetsRouter from './routes/budgets.js';
 import goalRouter from './routes/goal.js';
+import planRouter from './routes/plan.js';
 import summaryRouter from './routes/summary.js';
 import transactionsRouter from './routes/transactions.js';
 
@@ -30,6 +31,7 @@ app.use('/api/transactions', requireAuth, transactionsRouter);
 app.use('/api/summary', requireAuth, summaryRouter);
 app.use('/api/budgets', requireAuth, budgetsRouter);
 app.use('/api/goal', requireAuth, goalRouter);
+app.use('/api/plan', requireAuth, planRouter);
 
 app.use((_req, res) => res.status(404).json({ error: 'Not found' }));
 

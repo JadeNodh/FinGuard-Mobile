@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { body } from 'express-validator';
 import pool from '../db.js';
 import { amount, id, monthInBody, text, validate } from '../middleware/validate.js';
 
@@ -38,6 +39,46 @@ router.post(
       [req.user.id, category, limit_amount, month, year]
     );
     res.status(201).json(rows[0]);
+  }
+);
+
+// PUT /api/budgets   Sets several categories at once, leaving other budgets alone
+router.put(
+  '/',
+  validate(
+    body('budgets').isArray({ min: 1, max: 100 }).withMessage('Budgets must be a list of 1 to 100'),
+    text('budgets.*.category', 'Category', 50),
+    amount('budgets.*.limit_amount', 'Limit'),
+    ...monthInBody
+  ),
+  async (req, res) => {
+    const { budgets, month, year } = req.body;
+    const categories = budgets.map((b) => b.category);
+    const limits = budgets.map((b) => b.limit_amount);
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      // Also replaces "fuel" when the new budget says "Fuel"
+      await client.query(
+        `DELETE FROM budgets
+         WHERE user_id = $1 AND month = $2 AND year = $3
+           AND LOWER(category) IN (SELECT LOWER(c) FROM UNNEST($4::text[]) AS c)`,
+        [req.user.id, month, year, categories]
+      );
+      await client.query(
+        `INSERT INTO budgets (user_id, month, year, category, limit_amount)
+         SELECT $1, $2, $3, * FROM UNNEST($4::text[], $5::numeric[])
+         ON CONFLICT (user_id, category, month, year) DO UPDATE SET limit_amount = EXCLUDED.limit_amount`,
+        [req.user.id, month, year, categories, limits]
+      );
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+    res.json({ ok: true });
   }
 );
 

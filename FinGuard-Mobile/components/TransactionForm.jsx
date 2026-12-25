@@ -3,20 +3,23 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput } from "react-native
 import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "@/contexts/AuthContext";
-import { addTransaction } from "@/lib/api";
+import { matchCategory, suggestCategory } from "@/constants/Categories";
+import { addTransaction, updateTransaction } from "@/lib/api";
 import { isRealDate, parseAmount, today } from "@/lib/format";
 
-// The form behind both Add Income and Add Expense
-export default function TransactionForm({ type, title, subtitle, categories, accent }) {
+// The form behind adding and editing. `existing` is the transaction to edit.
+export default function TransactionForm({ type, title, subtitle, categories, accent, existing }) {
   const router = useRouter();
   const { token } = useAuth();
 
-  const [category, setCategory] = useState("");
-  const [amount, setAmount] = useState("");
-  const [date, setDate] = useState(today);
-  const [description, setDescription] = useState("");
+  const [category, setCategory] = useState(existing?.category ?? "");
+  const [amount, setAmount] = useState(existing ? String(existing.amount) : "");
+  const [date, setDate] = useState(existing?.date ?? today);
+  const [description, setDescription] = useState(existing?.description ?? "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+
+  const suggestion = suggestCategory(category, categories);
 
   // Opened from a link or a browser refresh, there is no screen to go back to
   const close = () => (router.canGoBack() ? router.back() : router.replace("/(tabs)/dashboard"));
@@ -30,7 +33,8 @@ export default function TransactionForm({ type, title, subtitle, categories, acc
     setError("");
     setSaving(true);
     try {
-      await addTransaction(token, { type, category: category.trim(), amount: value, date, description });
+      const transaction = { type, category: matchCategory(category, categories), amount: value, date, description };
+      await (existing ? updateTransaction(token, existing.id, transaction) : addTransaction(token, transaction));
       close();
     } catch (e) {
       setError(e.message);
@@ -58,6 +62,11 @@ export default function TransactionForm({ type, title, subtitle, categories, acc
           ))}
         </ScrollView>
         <Field value={category} onChangeText={setCategory} placeholder="Or type a custom category" maxLength={50} />
+        {suggestion && (
+          <Pressable accessibilityRole="button" onPress={() => setCategory(suggestion)}>
+            <Text style={[s.suggestion, { color: accent }]}>Use {suggestion} instead?</Text>
+          </Pressable>
+        )}
 
         <Text style={s.label}>Amount (LKR)</Text>
         <Field value={amount} onChangeText={setAmount} placeholder="0.00" keyboardType="decimal-pad" />
@@ -83,7 +92,7 @@ export default function TransactionForm({ type, title, subtitle, categories, acc
           onPress={onSubmit}
           disabled={saving}
         >
-          <Text style={s.btnTxt}>{saving ? "Saving..." : title}</Text>
+          <Text style={s.btnTxt}>{saving ? "Saving..." : existing ? "Save Changes" : title}</Text>
         </Pressable>
 
         <Pressable accessibilityRole="button" style={s.linkBtn} onPress={close}>
@@ -130,6 +139,7 @@ const s = StyleSheet.create({
     alignItems: "center",
   },
   btnTxt: { color: "#0f0f23", fontWeight: "900" },
+  suggestion: { fontWeight: "700", marginTop: 8 },
   error: { color: "#FCA5A5", marginTop: 14 },
   linkBtn: { alignItems: "center", marginTop: 10 },
   linkTxt: { color: "#a0a0b0", fontWeight: "700" },

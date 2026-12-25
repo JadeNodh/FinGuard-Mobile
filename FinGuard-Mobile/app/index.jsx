@@ -1,9 +1,8 @@
 import React, { useMemo } from "react";
 import { Dimensions, FlatList, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { Redirect, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
-import { useAuth } from "@/contexts/AuthContext";
 
 const { width } = Dimensions.get("window");
 
@@ -16,6 +15,7 @@ const MUTED = "#C9CFD6";
 const BORDER = "#2a2a3e";
 
 const FEATURES = [
+  { title: "AI plan", text: "Forecasts your month from your past spending and suggests a budget.", iconSet: MaterialCommunityIcons, icon: "chart-timeline-variant" },
   { title: "Tips that fit you", text: "Simple advice based on what you spend.", iconSet: MaterialCommunityIcons, icon: "lightbulb-on-outline" },
   { title: "Budgets", text: "Set a limit for each category and see when you are close.", iconSet: Feather, icon: "target" },
   { title: "Made for Sri Lanka", text: "Every amount is in rupees.", iconSet: Feather, icon: "map-pin" },
@@ -23,12 +23,9 @@ const FEATURES = [
 
 const App = () => {
   const router = useRouter();
-  const { token } = useAuth();
   const styles = useMemo(() => createStyles(), []);
 
   const goRegister = () => router.push("/(auth)/register");
-
-  if (token) return <Redirect href="/(tabs)/dashboard" />;
 
   return (
     <SafeAreaView style={styles.safe}>

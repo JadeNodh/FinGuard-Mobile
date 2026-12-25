@@ -10,6 +10,9 @@ const TABS = [
   { name: "menu", title: "Menu", icon: "menu" },
 ];
 
+// The tab that opens first
+export const unstable_settings = { anchor: "dashboard" };
+
 export default function TabLayout() {
   const { bottom } = useSafeAreaInsets();
 

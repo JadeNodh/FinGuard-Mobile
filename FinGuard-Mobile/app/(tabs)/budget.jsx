@@ -13,6 +13,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import { EXPENSE_CATEGORIES, categoryIcon } from "@/constants/Categories";
@@ -26,6 +27,7 @@ const NO_BUDGET = { category: "", limit: "" };
 const NO_GOAL = { name: "Emergency Fund", target: "", saved: "0" };
 
 export default function BudgetPage() {
+  const router = useRouter();
   const { token } = useAuth();
   const now = new Date();
   const month = now.getMonth() + 1;
@@ -45,6 +47,14 @@ export default function BudgetPage() {
   const [goalForm, setGoalForm] = useState(NO_GOAL);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
+
+  // The usual categories, then any the user typed for this month's expenses
+  const pickable = [
+    ...EXPENSE_CATEGORIES,
+    ...(data?.expenseCategories ?? [])
+      .map((c) => c.category)
+      .filter((c) => !EXPENSE_CATEGORIES.some((e) => e.toLowerCase() === c.toLowerCase())),
+  ];
 
   const openBudgets = () => {
     setFormError("");
@@ -137,6 +147,20 @@ export default function BudgetPage() {
             </TouchableOpacity>
           )}
         </View>
+
+        <TouchableOpacity
+          accessibilityRole="button"
+          activeOpacity={0.85}
+          onPress={() => router.push("/(app)/plan")}
+          style={[styles.card, styles.planCard]}
+        >
+          <MaterialCommunityIcons name="chart-timeline-variant" size={24} color="#4ade80" />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.cardTitle}>AI Plan</Text>
+            <Text style={styles.cardSub}>See this month’s forecast and a suggested budget</Text>
+          </View>
+          <Feather name="chevron-right" size={20} color="#C9C9C9" />
+        </TouchableOpacity>
 
         <View style={[styles.card, { marginHorizontal: 12 }]}>
           <Text style={styles.cardTitle}>Budget vs Spending</Text>
@@ -282,7 +306,7 @@ export default function BudgetPage() {
             </TouchableOpacity>
           </View>
           <ScrollView style={{ maxHeight: 320 }}>
-            {EXPENSE_CATEGORIES.map((c) => (
+            {pickable.map((c) => (
               <Pressable
                 key={c}
                 onPress={() => {
@@ -491,6 +515,8 @@ const styles = StyleSheet.create({
   },
   cardTitle: { color: "#fff", fontWeight: "800", fontSize: 16 },
   cardSub: { color: "#a0a0b0", marginTop: 4, fontSize: 12 },
+
+  planCard: { marginHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 12, borderColor: "#1d5c43" },
 
   goalMain: { color: "#60a5fa", fontSize: 18, fontWeight: "800" },
   goalSub: { color: "#C9C9C9", fontSize: 12 },

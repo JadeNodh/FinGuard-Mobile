@@ -18,10 +18,11 @@ router.get('/', validate(...monthInQuery), async (req, res) => {
       [req.user.id]
     ),
     pool.query(
-      `SELECT type, category, SUM(amount) AS total
+      // "fuel" and "Fuel" count as one category, spelled the way it was first typed
+      `SELECT type, (ARRAY_AGG(category ORDER BY id))[1] AS category, SUM(amount) AS total
        FROM transactions
        WHERE user_id = $1 AND date >= $2::date AND date < $2::date + INTERVAL '1 month'
-       GROUP BY type, category
+       GROUP BY type, LOWER(category)
        ORDER BY total DESC, category`,
       [req.user.id, firstDay]
     ),
